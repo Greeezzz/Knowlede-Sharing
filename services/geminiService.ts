@@ -1,18 +1,29 @@
 
 import { GoogleGenAI } from "@google/genai";
 
+// This will be undefined in local development without a build step.
+// The app is designed to fall back gracefully.
+// On Vercel, this will be populated from Environment Variables.
 const API_KEY = process.env.API_KEY;
 
-if (!API_KEY) {
-  // In a real app, you would want to handle this more gracefully.
-  // For this example, we assume it's set in the environment.
-  console.warn("API_KEY not found in environment variables. AI features will not work.");
+let ai: GoogleGenAI | null = null;
+
+// Lazily initialize the AI client only when an API key is available.
+// This prevents the app from crashing on start if the key is missing.
+if (API_KEY) {
+  try {
+    ai = new GoogleGenAI({ apiKey: API_KEY });
+  } catch (e) {
+    console.error("Failed to initialize GoogleGenAI. AI features will not work.", e);
+    ai = null;
+  }
+} else {
+    console.warn("API_KEY not found in environment variables. AI features will use a fallback simulation.");
 }
 
-const ai = new GoogleGenAI({ apiKey: API_KEY! });
-
 export const getQualityScore = async (content: string): Promise<number> => {
-  if (!API_KEY) {
+  // If the client failed to initialize or the key was missing, use the fallback.
+  if (!ai) {
     console.log("Simulating AI score due to missing API key.");
     // Return a random score between 70 and 95 if no API key is present
     return Math.floor(Math.random() * 26) + 70;
